@@ -3,16 +3,17 @@
 set -e
 cd "$(dirname "$0")"
 APP=dist/Reader.app/Contents
-VERSION=1.0
+VERSION=1.1
+BUILD=2
 mkdir -p "$APP/MacOS" "$APP/Resources"
-swiftc -O -parse-as-library -target arm64-apple-macos14.0 Reader.swift -o "$APP/MacOS/Reader"
+swiftc -O -parse-as-library -target arm64-apple-macos26.0 Reader.swift -o "$APP/MacOS/Reader"
 
 if [ "$1" = "--test" ]; then exec "$APP/MacOS/Reader" --self-test; fi
 
 if [ ! -f dist/AppIcon.icns ]; then
   ICON=dist/AppIcon.iconset
   mkdir -p $ICON
-  swift icon.swift dist/icon.png
+  "$APP/MacOS/Reader" --icon dist/icon.png
   for s in 16 32 128 256 512; do
     sips -z $s $s dist/icon.png --out $ICON/icon_${s}x${s}.png >/dev/null
     sips -z $((s*2)) $((s*2)) dist/icon.png --out $ICON/icon_${s}x${s}@2x.png >/dev/null
@@ -35,11 +36,12 @@ cat > "$APP/Info.plist" <<PLIST
 <key>CFBundleDisplayName</key><string>Reader</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>$BUILD</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>An ENTITY product. © 2026</string>
 <key>CFBundleDocumentTypes</key><array>
 $(doc PDF com.adobe.pdf)
 $(doc Markdown net.daringfireball.markdown)
@@ -69,6 +71,8 @@ if [ "$1" = "--dmg" ]; then
 fi
 
 if [ "$1" = "--install" ]; then
+  osascript -e 'tell application "Reader" to quit' 2>/dev/null || true
+  while pgrep -x Reader >/dev/null; do sleep 0.2; done
   rm -rf /Applications/Reader.app
   ditto dist/Reader.app /Applications/Reader.app
   echo "Installed /Applications/Reader.app"
